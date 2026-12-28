@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Word pixels</title>
+<meta name="claude:search" content="A typing canvas where words paint the background as animated pixel art. Type words like rain, ocean, fire or love to change the scene. Keys make soft sounds. A kinetic text art toy.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{height:100%;margin:0;background:#05060a;overflow:hidden}
+body{font:400 14px/1.9 'Martian Mono',ui-monospace,monospace;color:#eee}
+#stage{position:relative;height:100%}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(82%,420px);min-height:5.7em;background:#05060af2;padding:18px 20px;box-sizing:border-box;cursor:text}
+#out{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+#out b{color:#05060a;padding:0 2px}
+#cur{display:inline-block;width:.6em;height:1.1em;background:#fff;vertical-align:-.2em;animation:k 1s steps(1) infinite}
+@keyframes k{50%{opacity:0}}
+.ph{opacity:.5}
+textarea{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;resize:none}
+#box:focus-within{outline:1px solid #fff5}
+button{position:absolute;right:10px;top:10px;font:inherit;font-size:11px;color:#eee;background:#05060acc;border:1px solid #fff4;padding:4px 10px}
+</style></head><body>
+<div id="stage"><canvas id="c"></canvas>
+<div id="box"><div id="out"></div><textarea id="in" aria-label="Type here" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="600"></textarea></div>
+<button id="snd"></button></div>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),inp=$('in'),out=$('out'),stage=$('stage');
+const {sin,cos,hypot,abs,random,floor,max,min}=Math;
+// name: [words, dark, mid, light, motion, mark]
+const S={
+idle:['','#06121a','#1f6f78','#a8f0e0','ring','dot'],
+rain:['rain cry sad tears puddle storm','#070b1c','#2c4a9e','#bcd4ff','rain','bar'],
+sea:['sea ocean water wave swim river blue','#031620','#0f6f8c','#a5f3f0','wave','dot'],
+fire:['fire hot burn angry red blood flame','#160403','#a31d12','#ffb347','fire','sq'],
+love:['love heart kiss miss you darling','#1a0511','#a3185a','#ffc2dc','beat','heart'],
+stars:['star night sky moon space glitter dream shine','#07051a','#3b2d80','#fff6d0','star','plus'],
+sun:['sun gold warm summer sand happy light','#1a1003','#a87412','#ffeaa0','wave','sq'],
+grow:['tree grass leaf garden grow flower spring green','#041207','#247a38','#c9f58a','rise','plus'],
+code:['computer code phone robot machine chip internet','#020c0a','#0d6b48','#7dffb5','rain','bit'],
+silk:['mirror silver silk cloud snow soft white','#0b0e14','#59657c','#e8eefc','silk','sq']};
+const find=w=>{w=w.toLowerCase();for(const k in S){const l=S[k][0].split(' ');if(l.includes(w)||l.includes(w.replace(/(s|ing)$/,'')))return k}};
+let mood='idle',prev='idle',mix=1,W,H,kick=0;
+const G=9,rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+function size(){const vv=window.visualViewport;stage.style.height=vv?vv.height+'px':'100%';const d=min(devicePixelRatio,1.5);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);window.visualViewport&&visualViewport.addEventListener('resize',size);
+const hash=(a,b)=>{const v=sin(a*12.9898+b*78.233)*43758.5453;return v-floor(v)};
+function field(m,i,j,px,py,t){const r=hash(i,j),dx=px-W/2,dy=py-H/2;
+switch(m){
+case'ring':return max(0,1-abs(hypot(dx,dy)-min(W,H)*.38-sin(t*1.5)*8)/34)+.12;
+case'rain':{const p=(t*(.5+hash(i,1))*22+hash(i,2)*90-j)%45;return p>0&&p<12?1-p/12:r*.12}
+case'wave':return .5+.3*sin(i*.18+t*1.3+sin(j*.11+t)*2)+.2*sin(j*.3-t*2);
+case'fire':return (py/H)**1.6*(.8+.45*sin(i*.5+sin(j*.2+t*4)*2)+.3*sin(j*.6+t*7+r*3))-.05;
+case'beat':{const s=min(W,H)*.33,X=dx/s,Y=-dy/s,q=X*X+Y*Y-1,d=hypot(X,Y)*5-t*3;return q*q*q-X*X*Y*Y*Y<0?.9:.22+.25*max(0,sin(d))}
+case'star':return r>.93?abs(sin(t*2+r*90)):.15+.15*sin((i+j)*.07+t*.4);
+case'rise':return .45+.35*sin(j*.25+t*2+sin(i*.35)*3)*cos(i*.12)+r*.2;
+default:return .5+.5*sin((i+j*.45)*.14+sin(j*.09-t*.7)*3+t*.4)}}
+const SP=new Map();
+function spr(col,ch){const key=col+ch;let e=SP.get(key);if(!e){e=document.createElement('canvas');e.width=e.height=20;const g=e.getContext('2d');g.font='18px monospace';g.fillStyle=col;g.fillText(ch,2,16);SP.set(key,e)}return e}
+function mark(k,X,Y,s,i,j,col){
+if(k==='dot'){x.beginPath();x.arc(X+4,Y+4,s*.5,0,7);x.fill()}
+else if(k==='bar')x.fillRect(X+3,Y,2,s+2);
+else if(k==='plus'){x.fillRect(X+4-s/2,Y+3,s,2);x.fillRect(X+3,Y+4-s/2,2,s)}
+else if(k==='bit')x.drawImage(spr(col,hash(i,j)>.5?'1':'0'),X,Y,10,10);
+else if(k==='heart')x.drawImage(spr(col,'♥'),X,Y,10,10);
+else x.fillRect(X+4-s/2,Y+4-s/2,s,s)}
+let last=0;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function draw(now){requestAnimationFrame(draw);if(now-last<40)return;last=now;
+const t=still?1:now/1000;mix=min(1,mix+.06);kick*=.8;
+const A=S[prev],B=S[mood],ca=[1,2,3].map(n=>rgb(A[n])),cb=[1,2,3].map(n=>rgb(B[n]));
+x.fillStyle=B[1];x.fillRect(0,0,W,H);x.font='9px monospace';
+for(let j=0;j*G<H;j++)for(let i=0;i*G<W;i++){
+const nw=hash(j,i)<mix,M=nw?B:A,col=nw?cb:ca,v=Math.round(max(0,min(1,field(M[4],i,j,i*G,j*G,t)+kick*hash(i+t,j)*.25))*15)/15;
+const a=v<.55?col[0]:col[1],b=v<.55?col[1]:col[2],f=v<.55?v/.55:(v-.55)/.45;
+const css=`rgb(${a.map((n,q)=>n+(b[q]-n)*f|0)})`;x.fillStyle=css;
+mark(M[5],i*G,j*G,2+v*6,i,j,css)}}
+function set(m){if(m!==mood){prev=mood;mood=m;mix=0}}
+function render(){const v=inp.value;out.textContent='';let m='idle';
+v.split(/([a-z]+)/i).forEach(p=>{const k=p&&/^[a-z]+$/i.test(p)&&find(p);
+if(k){m=k;const b=document.createElement('b');b.textContent=p;b.style.background=S[k][3];out.append(b)}else out.append(p)});
+const u=document.createElement('span');u.id='cur';out.append(u);
+if(!v){const h=document.createElement('span');h.className='ph';h.textContent=' tap and type. try “ocean”';out.append(h)}
+set(m)}
+const touch=matchMedia('(pointer:coarse)').matches;let on=touch,ac;
+const label=()=>$('snd').textContent=on?'sound on':'sound off';
+function wake(){if(!on)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+function click(f=3200){if(!on||!ac)return;const n=ac.sampleRate*.025|0,buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(random()*2-1)*(1-i/n)**6;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=buf;q.type='bandpass';q.frequency.value=f*(.9+random()*.2);q.Q.value=1.2;g.gain.value=1.4;s.connect(q).connect(g).connect(ac.destination);s.start()}
+let old='';
+inp.addEventListener('input',()=>{wake();const v=inp.value,del=v.length<old.length,ch=v.slice(-1);old=v;kick=1;render();
+click(del?1800:ch===' '||ch==='\n'?2200:3200)});
+['pointerdown','touchend','keydown'].forEach(e=>addEventListener(e,wake));
+['focus','click','keyup','select'].forEach(e=>inp.addEventListener(e,()=>inp.setSelectionRange(inp.value.length,inp.value.length)));
+$('snd').onclick=()=>{on=!on;label();wake();click()};
+label();size();render();requestAnimationFrame(draw);if(!touch)inp.focus();
+</script></body></html>
